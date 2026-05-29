@@ -3,59 +3,123 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web Terminal</title>
+    <title>Command Prompt</title>
     <style>
         body {
-            background-color: #000;
-            color: #0f0;
-            font-family: monospace;
-            padding: 20px;
+            background-color: #3b3b3b;
             margin: 0;
+            padding: 20px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
         }
-        #terminal {
+        #window {
+            width: 100%;
             max-width: 800px;
-            margin: 0 auto;
+            background-color: #000;
+            border: 1px solid #707070;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #title-bar {
+            background: linear-gradient(to bottom, #ffffff, #e1e1e1);
+            color: #000000;
+            padding: 4px 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            user-select: none;
+            border-bottom: 1px solid #a0a0a0;
+        }
+        .title-text {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .window-controls {
+            display: flex;
+            gap: 2px;
+        }
+        .control-btn {
+            width: 26px;
+            height: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 10px;
+            color: #000;
+        }
+        #terminal-body {
+            padding: 8px;
+            height: 400px;
+            overflow-y: auto;
         }
         #output {
+            color: #ffffff;
+            font-size: 14px;
             white-space: pre-wrap;
-            line-height: 1.4;
+            line-height: 1.3;
         }
         .input-line {
             display: flex;
-            margin-top: 10px;
+            margin-top: 4px;
         }
         .prompt {
-            margin-right: 10px;
+            color: #ffffff;
+            font-size: 14px;
             white-space: nowrap;
         }
         #cmd {
             background: transparent;
             border: none;
-            color: #0f0;
-            font-family: monospace;
-            font-size: 16px;
+            color: #ffffff;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 14px;
             flex: 1;
             outline: none;
+            padding: 0;
+            margin-left: 4px;
         }
     </style>
 </head>
 <body>
-    <div id="terminal">
-        <div id="output">Type 'init' to grant folder permissions and start.</div>
-        <div class="input-line">
-            <span class="prompt">$</span>
-            <input type="text" id="cmd" autofocus autocomplete="off" />
+
+    <div id="window">
+        <div id="title-bar">
+            <div class="title-text">
+                <span>💻</span> Command Prompt
+            </div>
+            <div class="window-controls">
+                <div class="control-btn">─</div>
+                <div class="control-btn">❑</div>
+                <div class="control-btn" style="color: #ff0000;">✕</div>
+            </div>
+        </div>
+        <div id="terminal-body">
+            <div id="output">Microsoft Windows [Version 10.0.19045]
+(c) Microsoft Corporation. All rights reserved.
+
+Type "init" to grant folder permissions and map the drive.</div>
+            <div class="input-line">
+                <span class="prompt" id="prompt-text">C:\></span>
+                <input type="text" id="cmd" autofocus autocomplete="off" />
+            </div>
         </div>
     </div>
 
     <script>
         const output = document.getElementById('output');
         const cmd = document.getElementById('cmd');
+        const promptText = document.getElementById('prompt-text');
         let dirHandle = null;
 
         function print(text) {
             output.innerText += '\n' + text;
-            window.scrollTo(0, document.body.scrollHeight);
+            const body = document.getElementById('terminal-body');
+            body.scrollTop = body.scrollHeight;
         }
 
         cmd.addEventListener('keydown', async (e) => {
@@ -64,35 +128,36 @@
                 cmd.value = '';
                 if (!input) return;
 
-                print(`$ ${input}`);
+                print(`${promptText.innerText} ${input}`);
                 const parts = input.split(' ');
-                const command = parts[0];
+                const command = parts[0].toLowerCase();
                 const arg = parts.slice(1).join(' ');
 
                 if (command === 'init') {
                     try {
                         dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-                        print('Permission granted. Ready.');
+                        promptText.innerText = `C:\\${dirHandle.name}>`;
+                        print('\nDrive successfully mapped. Permissions granted.');
                     } catch (err) {
-                        print('Permission denied: ' + err.message);
+                        print('\nAccess denied: ' + err.message);
                     }
                 } else if (command === 'mkdir') {
                     if (!dirHandle) {
-                        print('Error: Run "init" first to grant folder permission.');
+                        print('\nError: System requires initialization. Run "init" first.');
                         return;
                     }
                     if (!arg) {
-                        print('Error: Missing directory name. Usage: mkdir [name]');
+                        print('\nThe syntax of the command is incorrect.');
                         return;
                     }
                     try {
                         await dirHandle.getDirectoryHandle(arg, { create: true });
-                        print(`Directory "${arg}" created successfully.`);
+                        print(`\nDirectory "${arg}" created inside C:\\${dirHandle.name}.`);
                     } catch (err) {
-                        print('Error creating directory: ' + err.message);
+                        print('\nError creating directory: ' + err.message);
                     }
                 } else {
-                    print(`Command not found: ${command}. Try "init" or "mkdir".`);
+                    print(`\n'${command}' is not recognized as an internal or external command,\noperable program or batch file.`);
                 }
             }
         });
