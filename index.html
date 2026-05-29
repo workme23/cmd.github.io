@@ -102,7 +102,7 @@
             <div id="output">Microsoft Windows [Version 10.0.19045]
 (c) Microsoft Corporation. All rights reserved.
 
-Type "init" to grant folder permissions and map the drive.</div>
+Type "init" to choose your folder and begin.</div>
             <div class="input-line">
                 <span class="prompt" id="prompt-text">C:\></span>
                 <input type="text" id="cmd" autofocus autocomplete="off" />
@@ -114,12 +114,27 @@ Type "init" to grant folder permissions and map the drive.</div>
         const output = document.getElementById('output');
         const cmd = document.getElementById('cmd');
         const promptText = document.getElementById('prompt-text');
-        let dirHandle = null;
+        
+        let rootHandle = null;
+        let currentHandle = null;
+        let pathStack = [];
 
         function print(text) {
             output.innerText += '\n' + text;
             const body = document.getElementById('terminal-body');
             body.scrollTop = body.scrollHeight;
+        }
+
+        function updatePrompt() {
+            if (!rootHandle) {
+                promptText.innerText = "C:\\>";
+                return;
+            }
+            let pathString = rootHandle.name;
+            if (pathStack.length > 0) {
+                pathString += "\\" + pathStack.join("\\");
+            }
+            promptText.innerText = `C:\\${pathString}>`;
         }
 
         cmd.addEventListener('keydown', async (e) => {
@@ -135,15 +150,17 @@ Type "init" to grant folder permissions and map the drive.</div>
 
                 if (command === 'init') {
                     try {
-                        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-                        promptText.innerText = `C:\\${dirHandle.name}>`;
-                        print('\nDrive successfully mapped. Permissions granted.');
+                        rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                        currentHandle = rootHandle;
+                        pathStack = [];
+                        updatePrompt();
+                        print('\nFolder loaded successfully.');
                     } catch (err) {
                         print('\nAccess denied: ' + err.message);
                     }
                 } else if (command === 'mkdir') {
-                    if (!dirHandle) {
-                        print('\nError: System requires initialization. Run "init" first.');
+                    if (!currentHandle) {
+                        print('\nError: Run "init" first to select a folder.');
                         return;
                     }
                     if (!arg) {
@@ -151,13 +168,45 @@ Type "init" to grant folder permissions and map the drive.</div>
                         return;
                     }
                     try {
-                        await dirHandle.getDirectoryHandle(arg, { create: true });
-                        print(`\nDirectory "${arg}" created inside C:\\${dirHandle.name}.`);
+                        await currentHandle.getDirectoryHandle(arg, { create: true });
+                        print(`\nDirectory "${arg}" created.`);
                     } catch (err) {
                         print('\nError creating directory: ' + err.message);
                     }
+                } else if (command === 'cd') {
+                    if (!currentHandle) {
+                        print('\nError: Run "init" first to select a folder.');
+                        return;
+                    }
+                    if (!arg) {
+                        print(`\n${promptText.innerText}`);
+                        return;
+                    }
+
+                    if (arg === '..') {
+                        if (pathStack.length === 0) {
+                            print('\nAlready at the root directory.');
+                            return;
+                        }
+                        pathStack.pop();
+                        let tempHandle = rootHandle;
+                        for (const dir of pathStack) {
+                            tempHandle = await tempHandle.getDirectoryHandle(dir);
+                        }
+                        currentHandle = tempHandle;
+                        updatePrompt();
+                    } else {
+                        try {
+                            const nextHandle = await currentHandle.getDirectoryHandle(arg);
+                            currentHandle = nextHandle;
+                            pathStack.push(arg);
+                            updatePrompt();
+                        } catch (err) {
+                            print(`\nThe system cannot find the path specified: "${arg}"`);
+                        }
+                    }
                 } else {
-                    print(`\n'${command}' is not recognized as an internal or external command,\noperable program or batch file.`);
+                    print(`\n'${command}' is not recognized as an internal or external command.`);
                 }
             }
         });
