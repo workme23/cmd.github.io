@@ -137,6 +137,20 @@ Type "init" to choose your folder and begin.</div>
             promptText.innerText = `C:\\${pathString}>`;
         }
 
+        async function verifyPermission(fileHandle, readWrite) {
+            const options = {};
+            if (readWrite) {
+                options.mode = 'readwrite';
+            }
+            if ((await fileHandle.queryPermission(options)) === 'granted') {
+                return true;
+            }
+            if ((await fileHandle.requestPermission(options)) === 'granted') {
+                return true;
+            }
+            return false;
+        }
+
         cmd.addEventListener('keydown', async (e) => {
             if (e.key === 'Enter') {
                 const input = cmd.value.trim();
@@ -168,6 +182,11 @@ Type "init" to choose your folder and begin.</div>
                         return;
                     }
                     try {
+                        const hasPerm = await verifyPermission(currentHandle, true);
+                        if (!hasPerm) {
+                            print('\nPermission required to modify this directory.');
+                            return;
+                        }
                         await currentHandle.getDirectoryHandle(arg, { create: true });
                         print(`\nDirectory "${arg}" created.`);
                     } catch (err) {
@@ -179,7 +198,6 @@ Type "init" to choose your folder and begin.</div>
                         return;
                     }
                     if (!arg) {
-                        print(`\n${promptText.innerText}`);
                         return;
                     }
 
@@ -205,6 +223,8 @@ Type "init" to choose your folder and begin.</div>
                             print(`\nThe system cannot find the path specified: "${arg}"`);
                         }
                     }
+                } else if (command === 'help') {
+                    print('\nFor more information on a specific command, type HELP command-name\n\nINIT\tInitializes file system access.\nMKDIR\tCreates a new directory.\nCD\tChanges the current directory.\nHELP\tProvides help information for Windows commands.');
                 } else {
                     print(`\n'${command}' is not recognized as an internal or external command.`);
                 }
