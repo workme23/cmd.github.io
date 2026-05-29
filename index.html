@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Terminal</title>
+    <style>
+        body {
+            background-color: #000;
+            color: #0f0;
+            font-family: monospace;
+            padding: 20px;
+            margin: 0;
+        }
+        #terminal {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        #output {
+            white-space: pre-wrap;
+            line-height: 1.4;
+        }
+        .input-line {
+            display: flex;
+            margin-top: 10px;
+        }
+        .prompt {
+            margin-right: 10px;
+            white-space: nowrap;
+        }
+        #cmd {
+            background: transparent;
+            border: none;
+            color: #0f0;
+            font-family: monospace;
+            font-size: 16px;
+            flex: 1;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="terminal">
+        <div id="output">Type 'init' to grant folder permissions and start.</div>
+        <div class="input-line">
+            <span class="prompt">$</span>
+            <input type="text" id="cmd" autofocus autocomplete="off" />
+        </div>
+    </div>
+
+    <script>
+        const output = document.getElementById('output');
+        const cmd = document.getElementById('cmd');
+        let dirHandle = null;
+
+        function print(text) {
+            output.innerText += '\n' + text;
+            window.scrollTo(0, document.body.scrollHeight);
+        }
+
+        cmd.addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                const input = cmd.value.trim();
+                cmd.value = '';
+                if (!input) return;
+
+                print(`$ ${input}`);
+                const parts = input.split(' ');
+                const command = parts[0];
+                const arg = parts.slice(1).join(' ');
+
+                if (command === 'init') {
+                    try {
+                        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                        print('Permission granted. Ready.');
+                    } catch (err) {
+                        print('Permission denied: ' + err.message);
+                    }
+                } else if (command === 'mkdir') {
+                    if (!dirHandle) {
+                        print('Error: Run "init" first to grant folder permission.');
+                        return;
+                    }
+                    if (!arg) {
+                        print('Error: Missing directory name. Usage: mkdir [name]');
+                        return;
+                    }
+                    try {
+                        await dirHandle.getDirectoryHandle(arg, { create: true });
+                        print(`Directory "${arg}" created successfully.`);
+                    } catch (err) {
+                        print('Error creating directory: ' + err.message);
+                    }
+                } else {
+                    print(`Command not found: ${command}. Try "init" or "mkdir".`);
+                }
+            }
+        });
+
+        document.addEventListener('click', () => cmd.focus());
+    </script>
+</body>
+</html>
